@@ -20,7 +20,7 @@ cp .env.example apps/api/.env     # fill in BOT_TOKEN etc.
 npm run build
 npm --workspace @clickgrow/api run start   # API + bot on :8080
 npm --workspace @clickgrow/web run dev     # Mini App on :5173 (separate terminal)
-npm test                                   # 14 automated tests
+npm test                                   # 19 automated tests
 ```
 
 ## Verified referral rule
