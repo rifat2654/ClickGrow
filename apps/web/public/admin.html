@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClickGrow Admin</title>
+<style>body{font-family:system-ui;background:#0b1526;color:#eef4ff;max-width:860px;margin:0 auto;padding:20px}input,textarea,select{width:100%;padding:9px;margin:4px 0 12px;background:#122036;color:#eef4ff;border:1px solid #1d2f4d;border-radius:8px}button{background:#16c784;border:0;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;margin:2px}pre{background:#122036;padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap}h2{margin-top:32px}</style></head>
+<body>
+<h1>🌱 ClickGrow Admin</h1>
+<p>Enter your ADMIN_SECRET (from the server .env). It is kept only in this tab's memory.</p>
+<input id="secret" type="password" placeholder="ADMIN_SECRET">
+<button onclick="loadAll()">Load dashboard</button>
+<h2>📊 Stats</h2><pre id="stats">—</pre>
+<h2>👥 Latest users</h2><pre id="users">—</pre>
+<h2>🚨 Fraud watch (fraud_score &gt; 0)</h2><pre id="fraud">—</pre>
+<h2>🎯 Campaigns</h2><pre id="campaigns">—</pre>
+<h3>Add / update campaign</h3>
+<input id="c_id" placeholder="Campaign ID (leave empty to create new)">
+<input id="c_network" placeholder="Network: adsterra / monetag / custom">
+<input id="c_title" placeholder="Title">
+<textarea id="c_desc" placeholder="Description"></textarea>
+<input id="c_url" placeholder="Destination URL (must start with https://)">
+<input id="c_countries" placeholder="Countries, comma separated e.g. BD,IN,US (empty = all)">
+<label><input id="c_active" type="checkbox" style="width:auto"> Active</label><br>
+<button onclick="saveCampaign()">Save campaign</button>
+<button onclick="deleteCampaign()">Delete campaign by ID</button>
+<h2>💰 Withdrawals</h2><pre id="withdrawals">—</pre>
+<input id="w_id" placeholder="Withdrawal ID">
+<button onclick="wStatus('approved')">Approve</button>
+<button onclick="wStatus('paid')">Mark Paid</button>
+<button onclick="wStatus('rejected')">Reject (auto-refund)</button>
+<h2>🎁 Tasks</h2><pre id="tasks">—</pre>
+<h2>⚙️ Reward config</h2><pre id="cfg">—</pre>
+<p>Edit one value at a time: key and new value.</p>
+<input id="cfg_key" placeholder="e.g. checkin_points">
+<input id="cfg_val" placeholder="e.g. 15">
+<button onclick="saveConfig()">Save config</button>
+<script>
+const H=()=>({'x-admin-secret':document.getElementById('secret').value,'Content-Type':'application/json'});
+async function j(r){const t=await r.text();try{return JSON.parse(t)}catch{return t}}
+async function loadAll(){
+  for(const [id,path] of [['stats','/api/admin/stats'],['users','/api/admin/users'],['fraud','/api/admin/fraud'],['campaigns','/api/admin/campaigns'],['cfg','/api/admin/config'],['withdrawals','/api/admin/withdrawals'],['tasks','/api/admin/tasks']]){
+    const r=await fetch(path,{headers:H()});document.getElementById(id).textContent=JSON.stringify(await j(r),null,2);
+  }
+}
+async function saveCampaign(){
+  const id=document.getElementById('c_id').value.trim();
+  const body={network:document.getElementById('c_network').value,title:document.getElementById('c_title').value,description:document.getElementById('c_desc').value,destinationUrl:document.getElementById('c_url').value,countries:document.getElementById('c_countries').value.split(',').map(s=>s.trim()).filter(Boolean),isActive:document.getElementById('c_active').checked,sortOrder:0};
+  const r=await fetch(id?`/api/admin/campaigns/${id}`:'/api/admin/campaigns',{method:id?'PUT':'POST',headers:H(),body:JSON.stringify(body)});
+  alert(JSON.stringify(await j(r)));loadAll();
+}
+async function deleteCampaign(){
+  const id=document.getElementById('c_id').value.trim();if(!id)return alert('Enter campaign ID');
+  const r=await fetch(`/api/admin/campaigns/${id}`,{method:'DELETE',headers:H()});alert(JSON.stringify(await j(r)));loadAll();
+}
+async function wStatus(s){
+  const id=document.getElementById('w_id').value.trim();if(!id)return alert('Enter withdrawal ID');
+  const r=await fetch(`/api/admin/withdrawals/${id}/status`,{method:'POST',headers:H(),body:JSON.stringify({status:s})});
+  alert(JSON.stringify(await j(r)));loadAll();
+}
+async function saveConfig(){
+  const k=document.getElementById('cfg_key').value.trim(),v=document.getElementById('cfg_val').value.trim();
+  const r=await fetch('/api/admin/config',{method:'PUT',headers:H(),body:JSON.stringify({values:{[k]:v}})});
+  alert(JSON.stringify(await j(r)));loadAll();
+}
+</script></body></html>
