@@ -30,7 +30,9 @@
 Railway-তে যা করতে হবে (আমি পাশে থেকে গাইড করব):
 1. railway.app-এ অ্যাকাউন্ট খুলুন (GitHub দিয়ে লগইন করলেই হয়)।
 2. New Project → Deploy from GitHub Repo → ClickGrow রিপো বেছে নিন
-   (রিপো না থাকলে আমাকে বলুন, আমি বানিয়ে দেব)।
+   (GitHub রিপো এখনো বানানো হয়নি — তবে কোড ইতিমধ্যে আমার কম্পিউটারে git-এ
+   সাজিয়ে কমিট করে রেখেছি, তাই GitHub-এ খালি একটা রিপো বানিয়ে push করলেই
+   হবে; GitHub অ্যাকাউন্ট লাগবে, পাসওয়ার্ড আমাকে দিতে হবে না)।
 3. **Volume যোগ করুন (খুব জরুরি):** Service → Settings → Volumes →
    Add Volume, Mount Path: `/data`।
 4. Variables-এ বসান: `DATABASE_PATH=/data/clickgrow.db`, `NODE_ENV=production`,
