@@ -51,6 +51,13 @@ const backKeyboard = () => new Keyboard().text(BTN.back).text(BTN.mainMenu).resi
 
 type WithdrawState = { step: 'number' | 'amount'; method: WithdrawMethod; accountNumber?: string };
 
+// Telegram's legacy Markdown rejects messages containing a raw "_" (our bot
+// username ClickGrowBD_bot has one), which silently kills replies that embed
+// the referral link. Messages with links therefore use HTML parse mode, and
+// dynamic names are escaped in the remaining Markdown messages.
+const escMd = (s: string) => s.replace(/([_*`[])/g, '\\$1');
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export function createBot(db: Db): Bot | null {
   if (!config.botToken) {
     console.warn('[bot] BOT_TOKEN not set — bot disabled. API and Mini App still run.');
@@ -74,9 +81,9 @@ export function createBot(db: Db): Bot | null {
     const perRef = getConfigInt(db, 'referral_reward_taka');
     const link = `https://t.me/${config.botUsername}?start=${user.referral_code}`;
     return (
-      `💼 *My Wallet*\n\n` +
-      `আসসালামু আলাইকুম, ${user.first_name} 🌹\n` +
-      `💰 মোট ব্যালেন্স: *${user.balance_taka} টাকা*\n` +
+      `💼 <b>My Wallet</b>\n\n` +
+      `আসসালামু আলাইকুম, ${escHtml(user.first_name)} 🌹\n` +
+      `💰 মোট ব্যালেন্স: <b>${user.balance_taka} টাকা</b>\n` +
       `⭐ পয়েন্ট: ${user.points_balance} · লেভেল ${user.level}\n` +
       `👥 মোট ভেরিফাইড রেফার: ${refs} জন\n` +
       `👫 প্রতি ভেরিফাইড রেফারে পাবেন ${perRef} টাকা\n\n` +
@@ -93,9 +100,9 @@ export function createBot(db: Db): Bot | null {
     const bars = unlocks.tiers.map((t) => `${t.unlocked ? '🔓' : '🔒'} ${t.name}: ${refs}/${t.required}`).join('\n');
     const link = `https://t.me/${config.botUsername}?start=${user.referral_code}`;
     return (
-      `👫 *Refer & Earn*\n\n🔗 আপনার রেফার লিংক:\n${link}\n\n` +
+      `👫 <b>Refer &amp; Earn</b>\n\n🔗 আপনার রেফার লিংক:\n${link}\n\n` +
       `💵 প্রতি ভেরিফাইড রেফারে ${perRef} টাকা\n` +
-      `👥 আপনার ভেরিফাইড রেফার: *${refs} জন*\n\n` +
+      `👥 আপনার ভেরিফাইড রেফার: <b>${refs} জন</b>\n\n` +
       `ℹ️ বন্ধু আপনার লিংকে জয়েন করে প্রথম Daily Check-in করলেই রেফারটি ভেরিফাইড হবে।\n` +
       `💢 উইথড্র করতে কমপক্ষে ${minRefs}টি ভেরিফাইড রেফার ও ${minTk} টাকা ব্যালেন্স লাগবে।\n\n${bars}`
     );
@@ -117,8 +124,8 @@ export function createBot(db: Db): Bot | null {
   function leaderboardText(): string {
     const weekly = weeklyLeaderboard(db, 10);
     const refs = referralLeaderboard(db, 10);
-    const w = weekly.length ? weekly.map((r, i) => `${i + 1}. ${r.first_name} — ${r.points} pts`).join('\n') : 'এই সপ্তাহে এখনো কেউ পয়েন্ট পায়নি।';
-    const r = refs.length ? refs.map((x, i) => `${i + 1}. ${x.first_name} — ${x.referrals} referrals`).join('\n') : 'এখনো কোনো ভেরিফাইড রেফার নেই।';
+    const w = weekly.length ? weekly.map((r, i) => `${i + 1}. ${escMd(r.first_name)} — ${r.points} pts`).join('\n') : 'এই সপ্তাহে এখনো কেউ পয়েন্ট পায়নি।';
+    const r = refs.length ? refs.map((x, i) => `${i + 1}. ${escMd(x.first_name)} — ${x.referrals} referrals`).join('\n') : 'এখনো কোনো ভেরিফাইড রেফার নেই।';
     return `🏆 *Weekly Points*\n${w}\n\n👥 *Top Referrers*\n${r}`;
   }
 
@@ -133,7 +140,7 @@ export function createBot(db: Db): Bot | null {
       const url = t.target_url ?? (t.target_chat ? `https://t.me/${t.target_chat.replace(/^@/, '')}` : null);
       if (url) kb.url('👉 Join Now ✅', url);
       if (t.type === 'join_channel') kb.text('✳️ Check Join', `checkjoin_${t.id}`);
-      await ctx.reply(`🎁 *${t.title}*\n${t.description}\n🎗️ বোনাস: ${t.reward_taka} টাকা`, { parse_mode: 'Markdown', reply_markup: kb });
+      await ctx.reply(`🎁 *${escMd(t.title)}*\n${escMd(t.description)}\n🎗️ বোনাস: ${t.reward_taka} টাকা`, { parse_mode: 'Markdown', reply_markup: kb });
     }
   }
 
@@ -144,7 +151,7 @@ export function createBot(db: Db): Bot | null {
     const user = registerUser(db, ctx.from, payload || null);
     if (!before && payload && user.referred_by_user_id) flagRapidReferrals(db, user.referred_by_user_id);
     await ctx.reply(
-      `🌼 স্বাগতম *ClickGrow*-তে, ${user.first_name}!\n\n` +
+      `🌼 স্বাগতম *ClickGrow*-তে, ${escMd(user.first_name)}!\n\n` +
         `🤑 রেফার করে ও প্রতিদিনের টাস্ক করে আয় করুন।\n` +
         `✅ প্রতি ভেরিফাইড রেফারে: *${getConfigInt(db, 'referral_reward_taka')} টাকা*\n` +
         `📤 ${getConfigInt(db, 'min_withdraw_referrals')}টি ভেরিফাইড রেফার ও ${getConfigInt(db, 'min_withdraw_taka')} টাকা হলে উইথড্র করা যাবে (বিকাশ / নগদ / রকেট)।\n\n` +
@@ -218,16 +225,23 @@ export function createBot(db: Db): Bot | null {
         await ctx.reply('🔝 Main Menu', { reply_markup: mainKeyboard() });
         break;
       case BTN.wallet:
-        await ctx.reply(walletText(getUserById(db, user.id)!), { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
+        await ctx.reply(walletText(getUserById(db, user.id)!), { parse_mode: 'HTML', reply_markup: mainKeyboard() });
         break;
       case BTN.balance: {
         const u = getUserById(db, user.id)!;
         await ctx.reply(`💵 *Balance*\n\n💰 আপনার মোট ব্যালেন্স: *${u.balance_taka} টাকা*\n⭐ পয়েন্ট: ${u.points_balance}\n👥 ভেরিফাইড রেফার: ${verifiedReferralCount(db, u.id)} জন`, { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
         break;
       }
-      case BTN.refer:
-        await ctx.reply(referText(getUserById(db, user.id)!), { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
+      case BTN.refer: {
+        const u = getUserById(db, user.id)!;
+        const link = `https://t.me/${config.botUsername}?start=${u.referral_code}`;
+        const shareKb = new InlineKeyboard().url(
+          '👫 বন্ধুদের Invite করুন',
+          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('🌱 ClickGrow-তে জয়েন করুন! রেফার করে আয় করুন — প্রতি ভেরিফাইড রেফারে ১৩০ টাকা 💰')}`,
+        );
+        await ctx.reply(referText(u), { parse_mode: 'HTML', reply_markup: shareKb });
         break;
+      }
       case BTN.withdraw: {
         const u = getUserById(db, user.id)!;
         await ctx.reply(
