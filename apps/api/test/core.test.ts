@@ -245,4 +245,25 @@ describe('API', () => {
     const res = await request(app as never).get('/api/admin/stats');
     expect([401, 403]).toContain(res.status);
   });
+  it('updating/deleting a non-existent campaign is a 404, not a silent {ok:true}', async () => {
+    // Regression: typing an Adsterra-style ID (e.g. 32493576) into the
+    // Admin Panel used to PUT to a non-existent campaign and return
+    // {ok:true} while creating nothing.
+    const app = createApp(db);
+    const agent = request(app as never);
+    const admin = { 'x-admin-secret': 'test-admin-secret-12345678' };
+    const body = { network: 'adsterra', title: 'Adsterra CPA Offer', description: 'd', destinationUrl: 'https://example.com/offer', countries: [], isActive: true, sortOrder: 0 };
+    const missing = await agent.put('/api/admin/campaigns/32493576').set(admin).send(body);
+    expect(missing.status).toBe(404);
+    const delMissing = await agent.delete('/api/admin/campaigns/32493576').set(admin);
+    expect(delMissing.status).toBe(404);
+    const created = await agent.post('/api/admin/campaigns').set(admin).send(body);
+    expect(created.status).toBe(201);
+    const updated = await agent.put(`/api/admin/campaigns/${created.body.id}`).set(admin).send({ ...body, title: 'Renamed Offer' });
+    expect(updated.status).toBe(200);
+    const list = await agent.get('/api/admin/campaigns').set(admin);
+    // Seeded placeholder campaigns are also listed; find the one we made.
+    const mine = list.body.find((c: { id: number }) => c.id === created.body.id);
+    expect(mine.title).toBe('Renamed Offer');
+  });
 });

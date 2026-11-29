@@ -12,7 +12,7 @@
 <h2>🚨 Fraud watch (fraud_score &gt; 0)</h2><pre id="fraud">—</pre>
 <h2>🎯 Campaigns</h2><div id="campaignList">—</div>
 <h3>Add / update campaign</h3>
-<input id="c_id" placeholder="Campaign ID (leave empty to create new)">
+<input id="c_id" placeholder="Campaign ID — set automatically (Edit fills it, empty = new campaign)" readonly title="Do not type an ID here. Adsterra/Monetag campaign IDs are not ClickGrow IDs — use ✏️ Edit on a campaign card to update it, or leave this empty to create a new one.">
 <input id="c_network" placeholder="Network: adsterra / monetag / custom">
 <input id="c_title" placeholder="Title">
 <textarea id="c_desc" placeholder="Description"></textarea>
@@ -21,7 +21,7 @@
 <input id="c_countries" placeholder="Countries, comma separated e.g. BD,IN,US (empty = all)">
 <label><input id="c_active" type="checkbox" style="width:auto"> Active</label><br>
 <button onclick="saveCampaign()">Save campaign</button>
-<button onclick="deleteCampaign()">Delete campaign by ID</button>
+<button onclick="clearCampaignForm()">✚ Clear form (new campaign)</button>
 <h2>💰 Withdrawals</h2><pre id="withdrawals">—</pre>
 <input id="w_id" placeholder="Withdrawal ID">
 <button onclick="wStatus('approved')">Approve</button>
@@ -68,15 +68,17 @@ async function delCampaign(id){
   if(!confirm(`Delete campaign #${id} "${c?c.title:''}"? This cannot be undone.`))return;
   const r=await fetch(`/api/admin/campaigns/${id}`,{method:'DELETE',headers:H()});alert(JSON.stringify(await j(r)));loadAll();
 }
+function clearCampaignForm(){
+  for(const f of ['c_id','c_network','c_title','c_desc','c_url','c_image','c_countries'])document.getElementById(f).value='';
+  document.getElementById('c_active').checked=true;
+  document.getElementById('c_network').focus();
+}
 async function saveCampaign(){
   const id=document.getElementById('c_id').value.trim();
+  if(id && !CAMPAIGNS.some(c=>String(c.id)===id)){alert(`Campaign #${id} does not exist. Use ✏️ Edit on a campaign card to update it, or press "Clear form" to create a new campaign.`);return;}
   const body={network:document.getElementById('c_network').value,title:document.getElementById('c_title').value,description:document.getElementById('c_desc').value,destinationUrl:document.getElementById('c_url').value,imageUrl:document.getElementById('c_image').value.trim()||null,countries:document.getElementById('c_countries').value.split(',').map(s=>s.trim()).filter(Boolean),isActive:document.getElementById('c_active').checked,sortOrder:0};
   const r=await fetch(id?`/api/admin/campaigns/${id}`:'/api/admin/campaigns',{method:id?'PUT':'POST',headers:H(),body:JSON.stringify(body)});
   alert(JSON.stringify(await j(r)));loadAll();
-}
-async function deleteCampaign(){
-  const id=document.getElementById('c_id').value.trim();if(!id)return alert('Enter campaign ID');
-  const r=await fetch(`/api/admin/campaigns/${id}`,{method:'DELETE',headers:H()});alert(JSON.stringify(await j(r)));loadAll();
 }
 async function wStatus(s){
   const id=document.getElementById('w_id').value.trim();if(!id)return alert('Enter withdrawal ID');

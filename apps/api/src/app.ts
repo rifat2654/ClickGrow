@@ -343,15 +343,19 @@ export function createApp(db: Db) {
 
   app.put('/api/admin/campaigns/:id', adminAuth, (req, res) => {
     const c = campaignSchema.parse(req.body);
-    db.prepare(
+    const info = db.prepare(
       `UPDATE campaigns SET network=?,title=?,description=?,image_url=?,destination_url=?,countries=?,is_active=?,sort_order=?,updated_at=datetime('now') WHERE id=?`,
     ).run(c.network, c.title, c.description, c.imageUrl ?? null, c.destinationUrl, JSON.stringify(c.countries.map((x) => x.toUpperCase())), c.isActive ? 1 : 0, c.sortOrder, Number(req.params.id));
+    // A typed-in ID that does not exist must not silently "succeed":
+    // previously this always returned {ok:true} even when nothing was updated.
+    if (info.changes === 0) return res.status(404).json({ error: `Campaign #${req.params.id} does not exist` });
     audit(req, 'campaign.update', { id: req.params.id });
     res.json({ ok: true });
   });
 
   app.delete('/api/admin/campaigns/:id', adminAuth, (req, res) => {
-    db.prepare('DELETE FROM campaigns WHERE id=?').run(Number(req.params.id));
+    const info = db.prepare('DELETE FROM campaigns WHERE id=?').run(Number(req.params.id));
+    if (info.changes === 0) return res.status(404).json({ error: `Campaign #${req.params.id} does not exist` });
     audit(req, 'campaign.delete', { id: req.params.id });
     res.json({ ok: true });
   });
