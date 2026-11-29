@@ -194,6 +194,10 @@ export function createBot(db: Db): Bot | null {
     const state = withdrawState.get(user.telegram_id);
     if (state && text !== BTN.back && text !== BTN.mainMenu) {
       if (state.step === 'number') {
+        if (!/^[0-9+\- ]{11,15}$/.test(text)) {
+          await ctx.reply('❌ সঠিক মোবাইল নম্বর দিন (কমপক্ষে ১১ ডিজিট, যেমন 01XXXXXXXXX)। আবার লিখুন:', { reply_markup: backKeyboard() });
+          return;
+        }
         withdrawState.set(user.telegram_id, { ...state, step: 'amount', accountNumber: text });
         await ctx.reply(`কত টাকা উইথড্র করতে চান লিখুন (সর্বনিম্ন ${getConfigInt(db, 'min_withdraw_taka')} টাকা):`, { reply_markup: backKeyboard() });
         return;
@@ -253,6 +257,17 @@ export function createBot(db: Db): Bot | null {
       case BTN.bkash:
       case BTN.nagad:
       case BTN.rocket: {
+        const u = getUserById(db, user.id)!;
+        const minTk = getConfigInt(db, 'min_withdraw_taka');
+        const minRefs = getConfigInt(db, 'min_withdraw_referrals');
+        const refs = verifiedReferralCount(db, u.id);
+        if (u.balance_taka < minTk || refs < minRefs) {
+          await ctx.reply(
+            `⏳ এখনো উইথড্র করা যাবে না:\n\n💰 আপনার ব্যালেন্স: ${u.balance_taka} টাকা (লাগবে কমপক্ষে ${minTk} টাকা)\n👥 ভেরিফাইড রেফার: ${refs}টি (লাগবে কমপক্ষে ${minRefs}টি)\n\nআরও রেফার করুন আর টাস্ক করে ব্যালেন্স বাড়ান 🌱`,
+            { reply_markup: mainKeyboard() },
+          );
+          break;
+        }
         const method: WithdrawMethod = text === BTN.bkash ? 'bkash' : text === BTN.nagad ? 'nagad' : 'rocket';
         withdrawState.set(user.telegram_id, { step: 'number', method });
         await ctx.reply(`📱 আপনার ${method === 'bkash' ? 'বিকাশ' : method === 'nagad' ? 'নগদ' : 'রকেট'} নম্বরটি লিখুন (যেমন 01XXXXXXXXX):`, { reply_markup: backKeyboard() });

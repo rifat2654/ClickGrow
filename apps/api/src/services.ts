@@ -143,14 +143,15 @@ export interface WithdrawalRow {
 export function requestWithdrawal(db: Db, userId: number, method: WithdrawMethod, accountNumber: string, amount: number): WithdrawalRow {
   const user = getUserById(db, userId);
   if (!user) throw new Error('User not found');
-  if (!/^[0-9+\- ]{11,15}$/.test(accountNumber.trim())) throw new Error('Enter a valid mobile number for the selected method.');
+  if (!/^[0-9+\- ]{11,15}$/.test(accountNumber.trim())) throw new Error('সঠিক মোবাইল নম্বর দিন (কমপক্ষে ১১ ডিজিট)।');
   const minAmount = getConfigInt(db, 'min_withdraw_taka');
   const minRefs = getConfigInt(db, 'min_withdraw_referrals');
-  if (!Number.isInteger(amount) || amount < minAmount) throw new Error(`Minimum withdraw is ${minAmount} Taka.`);
-  if (amount > user.balance_taka) throw new Error('Insufficient Taka balance.');
-  if (verifiedReferralCount(db, userId) < minRefs) throw new Error(`You need at least ${minRefs} verified referrals to withdraw.`);
+  if (!Number.isInteger(amount) || amount < minAmount) throw new Error(`সর্বনিম্ন উইথড্র ${minAmount} টাকা।`);
+  if (amount > user.balance_taka) throw new Error(`আপনার ব্যালেন্সে এত টাকা নেই (ব্যালেন্স: ${user.balance_taka} টাকা)।`);
+  const refsNow = verifiedReferralCount(db, userId);
+  if (refsNow < minRefs) throw new Error(`উইথড্র করতে কমপক্ষে ${minRefs}টি ভেরিফাইড রেফার লাগবে (আপনার আছে ${refsNow}টি)।`);
   const pending = db.prepare("SELECT COUNT(*) AS c FROM withdrawals WHERE user_id=? AND status IN ('pending','approved')").get(userId) as { c: number };
-  if (pending.c > 0) throw new Error('You already have a withdraw request in progress.');
+  if (pending.c > 0) throw new Error('আপনার একটি উইথড্র রিকোয়েস্ট ইতিমধ্যে অপেক্ষমাণ আছে।');
   awardTaka(db, userId, -amount, 'withdraw_hold', undefined, `Withdraw request via ${method}`);
   const info = db.prepare('INSERT INTO withdrawals (user_id, method, account_number, amount) VALUES (?,?,?,?)')
     .run(userId, method, accountNumber.trim(), amount);
