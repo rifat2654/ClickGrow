@@ -126,7 +126,7 @@ describe('taka wallet, withdraw & tasks', () => {
   it('withdraw enforces minimum referrals, minimum amount, and deducts on request', () => {
     const poor = registerUser(db, alice);
     awardTaka(db, poor.id, 5000, 'test');
-    expect(() => requestWithdrawal(db, poor.id, 'bkash', '01712345678', 2600)).toThrow(/verified referrals/);
+    expect(() => requestWithdrawal(db, poor.id, 'bkash', '01712345678', 2600)).toThrow(/ভেরিফাইড রেফার লাগবে/);
 
     const u = richUser();
     expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 100)).toThrow(/সর্বনিম্ন উইথড্র/);
