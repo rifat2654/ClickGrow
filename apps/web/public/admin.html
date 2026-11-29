@@ -17,6 +17,7 @@
 <input id="c_title" placeholder="Title">
 <textarea id="c_desc" placeholder="Description"></textarea>
 <input id="c_url" placeholder="Destination URL (must start with https://)">
+<input id="c_image" placeholder="Image URL (optional, https://…) — gift card picture">
 <input id="c_countries" placeholder="Countries, comma separated e.g. BD,IN,US (empty = all)">
 <label><input id="c_active" type="checkbox" style="width:auto"> Active</label><br>
 <button onclick="saveCampaign()">Save campaign</button>
@@ -42,7 +43,7 @@ async function loadAll(){
 }
 async function saveCampaign(){
   const id=document.getElementById('c_id').value.trim();
-  const body={network:document.getElementById('c_network').value,title:document.getElementById('c_title').value,description:document.getElementById('c_desc').value,destinationUrl:document.getElementById('c_url').value,countries:document.getElementById('c_countries').value.split(',').map(s=>s.trim()).filter(Boolean),isActive:document.getElementById('c_active').checked,sortOrder:0};
+  const body={network:document.getElementById('c_network').value,title:document.getElementById('c_title').value,description:document.getElementById('c_desc').value,destinationUrl:document.getElementById('c_url').value,imageUrl:document.getElementById('c_image').value.trim()||null,countries:document.getElementById('c_countries').value.split(',').map(s=>s.trim()).filter(Boolean),isActive:document.getElementById('c_active').checked,sortOrder:0};
   const r=await fetch(id?`/api/admin/campaigns/${id}`:'/api/admin/campaigns',{method:id?'PUT':'POST',headers:H(),body:JSON.stringify(body)});
   alert(JSON.stringify(await j(r)));loadAll();
 }

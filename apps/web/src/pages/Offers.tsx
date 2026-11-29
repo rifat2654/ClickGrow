@@ -8,18 +8,28 @@ export default function Offers() {
   return (
     <>
       <section className="card">
-        <h2>🎯 Sponsored Offers</h2>
+        <h2>🎁 Gift Card Offers</h2>
         <p className="muted small">These are advertisements from our partners. They are always labelled <b>Sponsored</b>. Opening an offer is completely your choice — ClickGrow never forces clicks and never rewards ad clicks.</p>
       </section>
       {loading && <p className="muted">Loading offers…</p>}
       {!loading && offers.length === 0 && <section className="card"><p className="muted small">No offers available for your region right now. Check back soon!</p></section>}
       {offers.map((o) => (
-        <section className="card" key={o.id}>
-          <div className="row"><h3 style={{ margin: 0 }}>{o.title}</h3><span className="badge sponsored">Sponsored</span></div>
-          {o.imageUrl && <img className="offer" src={o.imageUrl} alt="" loading="lazy" />}
-          <p className="muted small">{o.description}</p>
-          <p className="muted small">Network: {o.network}</p>
-          <button className="btn ghost" onClick={() => openExternal(o.url)}>View offer ↗</button>
+        <section className="giftcard" key={o.id}>
+          <div className={`giftcard-banner${o.imageUrl ? ' has-img' : ''}`}>
+            {o.imageUrl
+              ? <img src={o.imageUrl} alt="" loading="lazy" />
+              : <span className="giftcard-gift" aria-hidden="true">🎁</span>}
+            <span className="badge sponsored giftcard-badge">Sponsored</span>
+          </div>
+          <div className="giftcard-body">
+            <h3>{o.title}</h3>
+            <p className="muted small">{o.description}</p>
+            <div className="giftcard-perf" aria-hidden="true" />
+            <div className="row">
+              <span className="muted small">Network: {o.network}</span>
+              <button className="btn primary" onClick={() => openExternal(o.url)}>🎁 View offer ↗</button>
+            </div>
+          </div>
         </section>
       ))}
     </>
