@@ -129,7 +129,7 @@ describe('taka wallet, withdraw & tasks', () => {
     expect(() => requestWithdrawal(db, poor.id, 'bkash', '01712345678', 2600)).toThrow(/ভেরিফাইড রেফার লাগবে/);
 
     const u = richUser();
-    expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 100)).toThrow(/সর্বনিম্ন উইথড্র/);
+    expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 50)).toThrow(/সর্বনিম্ন উইথড্র/);
     expect(() => requestWithdrawal(db, u.id, 'bkash', 'not-a-number', 2600)).toThrow(/সঠিক মোবাইল নম্বর/);
     const w = requestWithdrawal(db, u.id, 'bkash', '01712345678', 2600);
     expect(w.status).toBe('pending');

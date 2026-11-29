@@ -209,8 +209,8 @@ const DEFAULT_CONFIG: Record<string, string> = {
   unlock_vip_referrals: '20',
   // Taka wallet (amounts are whole taka, all admin-configurable)
   referral_reward_taka: '130',
-  min_withdraw_taka: '2600',
-  min_withdraw_referrals: '20',
+  min_withdraw_taka: '95',
+  min_withdraw_referrals: '10',
   withdraw_notice: 'Withdrawals are reviewed manually. Nagad/Rocket may be paused at times — check before requesting.',
   payment_proof_url: '',
   youtube_url: '',
