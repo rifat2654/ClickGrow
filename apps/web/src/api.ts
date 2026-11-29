@@ -38,6 +38,7 @@ export interface Profile {
   referralCode: string; referralLink: string; verifiedReferrals: number; unlocks: Tier[];
   checkedInToday: boolean; spinUsedToday: boolean;
 }
+export interface AppConfig { checkinPoints: number; referralPoints: number; spinDailyLimit: number; spinPrizes: number[]; mysteryRequiredReferrals: number }
 export interface Campaign { id: number; network: string; title: string; description: string; imageUrl: string | null; url: string; sponsored: boolean; label: string }
 export interface LeaderRow { first_name: string; username: string | null; points?: number; referrals?: number }
 export interface Tx { id: number; amount: number; type: string; note: string | null; created_at: string; balance_after: number }
@@ -50,6 +51,7 @@ export interface TaskItem { id: number; title: string; description: string; type
 
 export const api = {
   me: () => call<Profile>('/api/me'),
+  config: () => call<AppConfig>('/api/config'),
   registerReferral: (referralCode: string) => call<Profile>('/api/register-referral', { method: 'POST', body: JSON.stringify({ referralCode }) }),
   checkin: () => call<{ alreadyCheckedIn: boolean; streak: number; pointsAwarded: number; profile: Profile }>('/api/checkin', { method: 'POST', body: '{}' }),
   spin: () => call<{ points: number; profile: Profile }>('/api/spin', { method: 'POST', body: '{}' }),

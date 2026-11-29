@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from './db.js';
-import { getConfig, getConfigInt } from './db.js';
+import { getConfig, getConfigInt, getConfigJson } from './db.js';
 import { config } from './config.js';
 import { verifyInitData, type TelegramUser } from './telegramVerify.js';
 import {
@@ -257,6 +257,7 @@ export function createApp(db: Db) {
       checkinPoints: getConfigInt(db, 'checkin_points'),
       referralPoints: getConfigInt(db, 'referral_points'),
       spinDailyLimit: getConfigInt(db, 'spin_daily_limit'),
+      spinPrizes: getConfigJson<number[]>(db, 'spin_prizes'),
       mysteryRequiredReferrals: getConfigInt(db, 'mystery_required_referrals'),
     });
   });

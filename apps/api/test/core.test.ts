@@ -95,8 +95,8 @@ describe('check-in & streak', () => {
 describe('spin & mystery', () => {
   it('spin is limited to once per day and pays the rolled prize', () => {
     const u = registerUser(db, alice);
-    const r = spinWheel(db, u.id, () => 0); // first weight bucket -> 0 points prize bucket is index0=0? roll=0 -> idx0
-    expect(typeof r.points).toBe('number');
+    const r = spinWheel(db, u.id, () => 0); // first weight bucket -> first prize (no zero prize: every spin wins)
+    expect(r.points).toBe(5);
     expect(() => spinWheel(db, u.id)).toThrow(/already used/);
   });
   it('mystery box is locked before 10 verified referrals', () => {
