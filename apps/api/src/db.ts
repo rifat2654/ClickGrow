@@ -181,6 +181,15 @@ export function migrate(db: Db): void {
     UNIQUE (user_id, task_id, created_at)
   );
 
+  CREATE TABLE IF NOT EXISTS offer_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    campaign_id INTEGER NOT NULL REFERENCES campaigns(id),
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    claimed_at TEXT,
+    points_awarded INTEGER NOT NULL DEFAULT 0
+  );
+
   CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_user_id, status);
   CREATE INDEX IF NOT EXISTS idx_tx_user ON point_transactions(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_claims_user_date ON reward_claims(user_id, reward_type, claim_date);
@@ -207,6 +216,10 @@ const DEFAULT_CONFIG: Record<string, string> = {
   unlock_exclusive_referrals: '5',
   unlock_mystery_referrals: '10',
   unlock_vip_referrals: '20',
+  // Timed sponsored-offer views (Mini App Offers page)
+  offer_reward_points: '5',
+  offer_wait_seconds: '30',
+  offer_cooldown_hours: '12',
   // Taka wallet (amounts are whole taka, all admin-configurable)
   referral_reward_taka: '95',
   min_withdraw_taka: '550',

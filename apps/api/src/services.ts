@@ -191,6 +191,59 @@ export function claimTaskReward(db: Db, userId: number, taskId: number, now = ne
   return { reward: task.reward_taka };
 }
 
+// ---------- timed sponsored-offer views ----------
+
+export interface OfferViewRow {
+  id: number; user_id: number; campaign_id: number;
+  started_at: string; claimed_at: string | null; points_awarded: number;
+}
+
+interface CampaignRow { id: number; title: string; destination_url: string }
+
+function stampOf(d: Date): string { return d.toISOString().replace('T', ' ').slice(0, 19); }
+function parseStamp(s: string): number { return new Date(s.replace(' ', 'T') + 'Z').getTime(); }
+
+export function offerCooldownSecondsLeft(db: Db, userId: number, campaignId: number, now = new Date()): number {
+  const last = db.prepare(
+    'SELECT claimed_at FROM offer_views WHERE user_id=? AND campaign_id=? AND claimed_at IS NOT NULL ORDER BY id DESC LIMIT 1',
+  ).get(userId, campaignId) as { claimed_at: string } | undefined;
+  if (!last) return 0;
+  const next = parseStamp(last.claimed_at) + getConfigInt(db, 'offer_cooldown_hours') * 3600_000;
+  return Math.max(0, Math.ceil((next - now.getTime()) / 1000));
+}
+
+export function startOfferView(db: Db, userId: number, campaignId: number, now = new Date()):
+  { sessionId: number; url: string; waitSeconds: number; rewardPoints: number } {
+  const campaign = db.prepare('SELECT * FROM campaigns WHERE id=? AND is_active=1').get(campaignId) as unknown as CampaignRow | undefined;
+  if (!campaign) throw new Error('Offer not available');
+  const left = offerCooldownSecondsLeft(db, userId, campaignId, now);
+  if (left > 0) throw new Error(`Offer on cooldown. Try again in ${Math.ceil(left / 3600)}h`);
+  const info = db.prepare('INSERT INTO offer_views (user_id, campaign_id, started_at) VALUES (?,?,?)')
+    .run(userId, campaignId, stampOf(now));
+  return {
+    sessionId: Number(info.lastInsertRowid),
+    url: campaign.destination_url,
+    waitSeconds: getConfigInt(db, 'offer_wait_seconds'),
+    rewardPoints: getConfigInt(db, 'offer_reward_points'),
+  };
+}
+
+export function claimOfferView(db: Db, userId: number, sessionId: number, now = new Date()):
+  { points: number; pointsBalance: number } {
+  const s = db.prepare('SELECT * FROM offer_views WHERE id=? AND user_id=?').get(sessionId, userId) as unknown as OfferViewRow | undefined;
+  if (!s) throw new Error('Viewing session not found');
+  if (s.claimed_at) throw new Error('Reward already claimed for this view');
+  const wait = getConfigInt(db, 'offer_wait_seconds');
+  const elapsed = (now.getTime() - parseStamp(s.started_at)) / 1000;
+  if (elapsed < wait) throw new Error(`Please keep the offer open for ${Math.ceil(wait - elapsed)} more seconds`);
+  if (offerCooldownSecondsLeft(db, userId, s.campaign_id, now) > 0) throw new Error('Offer on cooldown');
+  const points = getConfigInt(db, 'offer_reward_points');
+  const campaign = db.prepare('SELECT title FROM campaigns WHERE id=?').get(s.campaign_id) as { title: string } | undefined;
+  const balance = awardPoints(db, userId, points, 'offer_view', String(s.campaign_id), campaign?.title ?? 'Sponsored offer');
+  db.prepare('UPDATE offer_views SET claimed_at=?, points_awarded=? WHERE id=?').run(stampOf(now), points, sessionId);
+  return { points, pointsBalance: balance };
+}
+
 export function verifiedReferralCount(db: Db, userId: number): number {
   const row = db
     .prepare("SELECT COUNT(*) AS c FROM referrals WHERE referrer_user_id = ? AND status = 'verified'")

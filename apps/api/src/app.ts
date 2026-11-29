@@ -10,9 +10,9 @@ import { getConfig, getConfigInt, getConfigJson } from './db.js';
 import { config } from './config.js';
 import { verifyInitData, type TelegramUser } from './telegramVerify.js';
 import {
-  awardPoints, claimTaskReward, dailyCheckin, dailyStates, flagRapidReferrals, getUserById, getUserByTelegramId,
-  isValidHttpsUrl, openMysteryBox, referralLeaderboard, registerUser, requestWithdrawal,
-  setWithdrawalStatus, spinWheel, unlockState, verifiedReferralCount, weeklyLeaderboard,
+  awardPoints, claimOfferView, claimTaskReward, dailyCheckin, dailyStates, flagRapidReferrals, getUserById, getUserByTelegramId,
+  isValidHttpsUrl, offerCooldownSecondsLeft, openMysteryBox, referralLeaderboard, registerUser, requestWithdrawal,
+  setWithdrawalStatus, spinWheel, startOfferView, unlockState, verifiedReferralCount, weeklyLeaderboard,
   type TaskRow, type UserRow,
 } from './services.js';
 import { getConfig as getCfg } from './db.js';
@@ -259,7 +259,26 @@ export function createApp(db: Db) {
       spinDailyLimit: getConfigInt(db, 'spin_daily_limit'),
       spinPrizes: getConfigJson<number[]>(db, 'spin_prizes'),
       mysteryRequiredReferrals: getConfigInt(db, 'mystery_required_referrals'),
+      offerRewardPoints: getConfigInt(db, 'offer_reward_points'),
+      offerWaitSeconds: getConfigInt(db, 'offer_wait_seconds'),
+      offerCooldownHours: getConfigInt(db, 'offer_cooldown_hours'),
     });
+  });
+
+  app.get('/api/offers/status', auth, (req, res) => {
+    const rows = db.prepare('SELECT id FROM campaigns WHERE is_active=1').all() as Array<{ id: number }>;
+    res.json(rows.map((r) => ({ campaignId: r.id, cooldownSecondsLeft: offerCooldownSecondsLeft(db, req.user!.id, r.id) })));
+  });
+
+  app.post('/api/campaigns/:id/start', auth, rateLimit(10, 60 * 1000), (req, res) => {
+    try { res.json(startOfferView(db, req.user!.id, Number(req.params.id))); }
+    catch (e) { res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  app.post('/api/campaigns/:id/claim', auth, rateLimit(10, 60 * 1000), (req, res) => {
+    const body = z.object({ sessionId: z.number().int() }).parse(req.body ?? {});
+    try { res.json(claimOfferView(db, req.user!.id, body.sessionId)); }
+    catch (e) { res.status(400).json({ error: (e as Error).message }); }
   });
 
   // ---------- admin ----------

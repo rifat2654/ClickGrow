@@ -7,6 +7,7 @@ import {
   registerUser, dailyCheckin, awardPoints, verifiedReferralCount,
   spinWheel, openMysteryBox, unlockState,
   awardTaka, requestWithdrawal, setWithdrawalStatus, claimTaskReward,
+  startOfferView, claimOfferView, offerCooldownSecondsLeft,
 } from '../src/services.js';
 import { verifyInitData, buildInitDataForTest } from '../src/telegramVerify.js';
 import { createApp } from '../src/app.js';
@@ -164,6 +165,50 @@ describe('taka wallet, withdraw & tasks', () => {
     expect(() => claimTaskReward(db, u.id, 1, new Date('2026-01-01T01:00:00Z'))).toThrow(/cooldown/);
     const r2 = claimTaskReward(db, u.id, 1, new Date('2026-01-01T13:00:00Z'));
     expect(r2.reward).toBe(50);
+  });
+});
+
+describe('timed offer views', () => {
+  function activeCampaign(): number {
+    const info = db.prepare(
+      "INSERT INTO campaigns (network,title,description,destination_url,countries,is_active) VALUES ('adsterra','Test Offer','d','https://example.com/offer','[]',1)",
+    ).run();
+    return Number(info.lastInsertRowid);
+  }
+  const t0 = new Date('2026-01-01T00:00:00Z');
+
+  it('pays the reward only after the full wait, exactly once, then cooldown applies', () => {
+    const u = registerUser(db, alice);
+    const cid = activeCampaign();
+    const s = startOfferView(db, u.id, cid, t0);
+    expect(s.url).toBe('https://example.com/offer');
+    expect(s.waitSeconds).toBe(30);
+    expect(s.rewardPoints).toBe(5);
+    // too early: 29 seconds is not enough
+    expect(() => claimOfferView(db, u.id, s.sessionId, new Date(t0.getTime() + 29_000))).toThrow(/more seconds/);
+    // exactly at the wait boundary the claim succeeds and pays 5 points
+    const r = claimOfferView(db, u.id, s.sessionId, new Date(t0.getTime() + 30_000));
+    expect(r.points).toBe(5);
+    expect(r.pointsBalance).toBe(5);
+    // the same view cannot be claimed twice
+    expect(() => claimOfferView(db, u.id, s.sessionId, new Date(t0.getTime() + 60_000))).toThrow(/already claimed/);
+    // a new view is blocked by the 12h cooldown, which later expires
+    expect(offerCooldownSecondsLeft(db, u.id, cid, new Date(t0.getTime() + 60_000))).toBeGreaterThan(0);
+    expect(() => startOfferView(db, u.id, cid, new Date(t0.getTime() + 60_000))).toThrow(/cooldown/);
+    const s2 = startOfferView(db, u.id, cid, new Date(t0.getTime() + 13 * 3600_000));
+    expect(s2.sessionId).toBeGreaterThan(s.sessionId);
+  });
+
+  it('rejects views of inactive campaigns and other users\' sessions', () => {
+    const u = registerUser(db, alice);
+    const other = registerUser(db, bob);
+    const info = db.prepare(
+      "INSERT INTO campaigns (network,title,description,destination_url,countries,is_active) VALUES ('adsterra','Off','d','https://example.com/x','[]',0)",
+    ).run();
+    expect(() => startOfferView(db, u.id, Number(info.lastInsertRowid), t0)).toThrow(/not available/);
+    const cid = activeCampaign();
+    const s = startOfferView(db, u.id, cid, t0);
+    expect(() => claimOfferView(db, other.id, s.sessionId, new Date(t0.getTime() + 60_000))).toThrow(/not found/);
   });
 });
 

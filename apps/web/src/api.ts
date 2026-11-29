@@ -38,7 +38,7 @@ export interface Profile {
   referralCode: string; referralLink: string; verifiedReferrals: number; unlocks: Tier[];
   checkedInToday: boolean; spinUsedToday: boolean;
 }
-export interface AppConfig { checkinPoints: number; referralPoints: number; spinDailyLimit: number; spinPrizes: number[]; mysteryRequiredReferrals: number }
+export interface AppConfig { checkinPoints: number; referralPoints: number; spinDailyLimit: number; spinPrizes: number[]; mysteryRequiredReferrals: number; offerRewardPoints: number; offerWaitSeconds: number; offerCooldownHours: number }
 export interface Campaign { id: number; network: string; title: string; description: string; imageUrl: string | null; url: string; sponsored: boolean; label: string }
 export interface LeaderRow { first_name: string; username: string | null; points?: number; referrals?: number }
 export interface Tx { id: number; amount: number; type: string; note: string | null; created_at: string; balance_after: number }
@@ -59,6 +59,9 @@ export const api = {
   referrals: () => call<{ verified: number; history: ReferralHistoryRow[]; unlocks: { verifiedReferrals: number; tiers: Tier[] } }>('/api/referrals'),
   leaderboard: () => call<{ weeklyPoints: LeaderRow[]; topReferrers: LeaderRow[] }>('/api/leaderboard'),
   campaigns: () => call<Campaign[]>('/api/campaigns'),
+  offerStatus: () => call<Array<{ campaignId: number; cooldownSecondsLeft: number }>>('/api/offers/status'),
+  startOffer: (id: number) => call<{ sessionId: number; url: string; waitSeconds: number; rewardPoints: number }>(`/api/campaigns/${id}/start`, { method: 'POST', body: '{}' }),
+  claimOffer: (id: number, sessionId: number) => call<{ points: number; pointsBalance: number }>(`/api/campaigns/${id}/claim`, { method: 'POST', body: JSON.stringify({ sessionId }) }),
   transactions: () => call<Tx[]>('/api/transactions'),
   achievements: () => call<Achievement[]>('/api/achievements'),
   wallet: () => call<WalletInfo>('/api/wallet'),
