@@ -108,7 +108,7 @@ describe('spin & mystery', () => {
 
 describe('taka wallet, withdraw & tasks', () => {
   function richUser() {
-    // Referrer with 20 verified referrals: 20 x 130 Taka = 2600 Taka (defaults)
+    // Referrer with 20 verified referrals: 20 x 95 Taka = 1900 Taka (defaults)
     const referrer = registerUser(db, { id: 2000, first_name: 'Referrer' });
     for (let i = 0; i < 20; i++) {
       const friend = registerUser(db, { id: 3000 + i, first_name: `Friend${i}` }, referrer.referral_code);
@@ -119,7 +119,7 @@ describe('taka wallet, withdraw & tasks', () => {
 
   it('verified referrals pay Taka into the wallet', () => {
     const u = richUser();
-    expect(u.balance_taka).toBe(2600);
+    expect(u.balance_taka).toBe(1900);
     expect(verifiedReferralCount(db, u.id)).toBe(20);
   });
 
@@ -131,19 +131,19 @@ describe('taka wallet, withdraw & tasks', () => {
     const u = richUser();
     expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 50)).toThrow(/সর্বনিম্ন উইথড্র/);
     expect(() => requestWithdrawal(db, u.id, 'bkash', 'not-a-number', 2600)).toThrow(/সঠিক মোবাইল নম্বর/);
-    const w = requestWithdrawal(db, u.id, 'bkash', '01712345678', 2600);
+    const w = requestWithdrawal(db, u.id, 'bkash', '01712345678', 1900);
     expect(w.status).toBe('pending');
     expect(registerUser(db, { id: 2000, first_name: 'Referrer' }).balance_taka).toBe(0);
-    expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 2600)).toThrow();
+    expect(() => requestWithdrawal(db, u.id, 'bkash', '01712345678', 1900)).toThrow();
   });
 
   it('rejection refunds the held amount; paid does not', () => {
     const u = richUser();
-    const w1 = requestWithdrawal(db, u.id, 'nagad', '01712345678', 2600);
+    const w1 = requestWithdrawal(db, u.id, 'nagad', '01712345678', 1900);
     setWithdrawalStatus(db, w1.id, 'rejected');
-    expect(registerUser(db, { id: 2000, first_name: 'Referrer' }).balance_taka).toBe(2600);
+    expect(registerUser(db, { id: 2000, first_name: 'Referrer' }).balance_taka).toBe(1900);
     expect(() => setWithdrawalStatus(db, w1.id, 'paid')).toThrow(/already rejected/);
-    const w2 = requestWithdrawal(db, u.id, 'rocket', '01712345678', 2600);
+    const w2 = requestWithdrawal(db, u.id, 'rocket', '01712345678', 1900);
     setWithdrawalStatus(db, w2.id, 'paid');
     expect(registerUser(db, { id: 2000, first_name: 'Referrer' }).balance_taka).toBe(0);
   });

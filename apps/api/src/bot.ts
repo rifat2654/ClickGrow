@@ -241,7 +241,7 @@ export function createBot(db: Db): Bot | null {
         const link = `https://t.me/${config.botUsername}?start=${u.referral_code}`;
         const shareKb = new InlineKeyboard().url(
           '👫 বন্ধুদের Invite করুন',
-          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('🌱 ClickGrow-তে জয়েন করুন! রেফার করে আয় করুন — প্রতি ভেরিফাইড রেফারে ১৩০ টাকা 💰')}`,
+          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`🌱 ClickGrow-তে জয়েন করুন! রেফার করে আয় করুন — প্রতি ভেরিফাইড রেফারে ${getConfigInt(db, 'referral_reward_taka').toLocaleString('bn-BD')} টাকা 💰`)}`,
         );
         await ctx.reply(referText(u), { parse_mode: 'HTML', reply_markup: shareKb });
         break;

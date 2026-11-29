@@ -193,7 +193,7 @@ export function migrate(db: Db): void {
 }
 
 const DEFAULT_CONFIG: Record<string, string> = {
-  checkin_points: '10',
+  checkin_points: '45',
   streak_bonus_per_day: '2',
   streak_bonus_cap: '20',
   referral_points: '50',
@@ -208,8 +208,8 @@ const DEFAULT_CONFIG: Record<string, string> = {
   unlock_mystery_referrals: '10',
   unlock_vip_referrals: '20',
   // Taka wallet (amounts are whole taka, all admin-configurable)
-  referral_reward_taka: '130',
-  min_withdraw_taka: '95',
+  referral_reward_taka: '95',
+  min_withdraw_taka: '550',
   min_withdraw_referrals: '10',
   withdraw_notice: 'Withdrawals are reviewed manually. Nagad/Rocket may be paused at times — check before requesting.',
   payment_proof_url: '',
