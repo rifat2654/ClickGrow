@@ -6,6 +6,7 @@ interface Props { profile: Profile; setProfile: (p: Profile) => void; notify: (s
 export default function Earn({ profile, setProfile, notify }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
+  const [spinResult, setSpinResult] = useState<number | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   useEffect(() => { api.tasks().then(setTasks).catch(() => {}); }, []);
 
@@ -30,6 +31,7 @@ export default function Earn({ profile, setProfile, notify }: Props) {
         setRotation((r) => r + 1440 + Math.floor(Math.random() * 360));
         const r = await api.spin();
         setProfile(r.profile);
+        setSpinResult(r.points);
         notify(`🎡 Spin result: +${r.points} points!`);
       }
     } catch (e) { notify((e as Error).message); }
@@ -41,13 +43,15 @@ export default function Earn({ profile, setProfile, notify }: Props) {
       <section className="card">
         <h2>✅ Daily Check-in</h2>
         <p className="muted small">Check in every day to grow your streak. Longer streak = bonus points. Current streak: <b>{profile.currentStreak} day(s)</b></p>
-        <button className="btn" disabled={busy !== null} onClick={() => act('checkin')}>{busy === 'checkin' ? 'Working…' : 'Check in now'}</button>
+        <button className="btn" disabled={busy !== null || profile.checkedInToday} onClick={() => act('checkin')}>{profile.checkedInToday ? '✅ Checked in today' : busy === 'checkin' ? 'Working…' : 'Check in now'}</button>
       </section>
       <section className="card" style={{ textAlign: 'center' }}>
         <h2>🎡 Spin Wheel</h2>
         <div className="wheel" style={{ transform: `rotate(${rotation}deg)` }}>🎯</div>
-        <p className="muted small">One free spin per day. The prize is decided securely on the server.</p>
-        <button className="btn gold" disabled={busy !== null} onClick={() => act('spin')}>{busy === 'spin' ? 'Spinning…' : 'Spin now'}</button>
+        <p className="muted small">One free spin per day. Every spin wins 5–100 points — the prize is decided securely on the server.</p>
+        {spinResult !== null && <p className="spin-result">🎉 You won <b>+{spinResult} points!</b></p>}
+        {spinResult === null && profile.spinUsedToday && <p className="muted small">✅ Today's free spin is used. Come back tomorrow for another spin!</p>}
+        <button className="btn gold" disabled={busy !== null || profile.spinUsedToday} onClick={() => act('spin')}>{profile.spinUsedToday ? '✅ Spin used today' : busy === 'spin' ? 'Spinning…' : 'Spin now'}</button>
       </section>
       <section className="card">
         <h2>🎁 My Tasks</h2>

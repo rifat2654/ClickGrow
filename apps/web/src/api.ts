@@ -36,6 +36,7 @@ export interface Profile {
   telegramId: number; username: string | null; firstName: string; lastName: string | null;
   points: number; balanceTaka: number; totalEarned: number; level: number; currentStreak: number; longestStreak: number;
   referralCode: string; referralLink: string; verifiedReferrals: number; unlocks: Tier[];
+  checkedInToday: boolean; spinUsedToday: boolean;
 }
 export interface Campaign { id: number; network: string; title: string; description: string; imageUrl: string | null; url: string; sponsored: boolean; label: string }
 export interface LeaderRow { first_name: string; username: string | null; points?: number; referrals?: number }

@@ -290,6 +290,14 @@ export function spinWheel(db: Db, userId: number, rng: () => number = Math.rando
   return { points };
 }
 
+export function dailyStates(db: Db, userId: number): { checkedInToday: boolean; spinUsedToday: boolean } {
+  const user = getUserById(db, userId);
+  return {
+    checkedInToday: user?.last_checkin_date === todayUtc(),
+    spinUsedToday: claimsToday(db, userId, 'spin') >= getConfigInt(db, 'spin_daily_limit'),
+  };
+}
+
 export function openMysteryBox(db: Db, userId: number, rng: () => number = Math.random): { points: number } {
   const required = getConfigInt(db, 'mystery_required_referrals');
   if (verifiedReferralCount(db, userId) < required)

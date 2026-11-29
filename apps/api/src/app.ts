@@ -10,7 +10,7 @@ import { getConfig, getConfigInt } from './db.js';
 import { config } from './config.js';
 import { verifyInitData, type TelegramUser } from './telegramVerify.js';
 import {
-  awardPoints, claimTaskReward, dailyCheckin, flagRapidReferrals, getUserById, getUserByTelegramId,
+  awardPoints, claimTaskReward, dailyCheckin, dailyStates, flagRapidReferrals, getUserById, getUserByTelegramId,
   isValidHttpsUrl, openMysteryBox, referralLeaderboard, registerUser, requestWithdrawal,
   setWithdrawalStatus, spinWheel, unlockState, verifiedReferralCount, weeklyLeaderboard,
   type TaskRow, type UserRow,
@@ -105,6 +105,7 @@ export function createApp(db: Db) {
       referralCode: user.referral_code,
       referralLink: `https://t.me/${config.botUsername}?start=${user.referral_code}`,
       verifiedReferrals: unlocks.verifiedReferrals, unlocks: unlocks.tiers,
+      ...dailyStates(db, user.id),
       createdAt: user.created_at,
     };
   }
