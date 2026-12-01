@@ -11,6 +11,7 @@ import {
 } from '../src/services.js';
 import { verifyInitData, buildInitDataForTest } from '../src/telegramVerify.js';
 import { createApp } from '../src/app.js';
+import { gunzipSync } from 'node:zlib';
 
 const TOKEN = '123456:test-bot-token-for-tests';
 process.env.BOT_TOKEN = TOKEN;
@@ -244,6 +245,36 @@ describe('API', () => {
     const app = createApp(db);
     const res = await request(app as never).get('/api/admin/stats');
     expect([401, 403]).toContain(res.status);
+  });
+  it('backup endpoint rejects unauthenticated requests', async () => {
+    const app = createApp(db);
+    const res = await request(app as never).get('/api/admin/backup');
+    expect([401, 403]).toContain(res.status);
+    const wrong = await request(app as never).get('/api/admin/backup').set('x-admin-secret', 'wrong-secret-value');
+    expect([401, 403]).toContain(wrong.status);
+  });
+  it('backup endpoint returns a .tar.gz snapshot for the admin', async () => {
+    const app = createApp(db);
+    registerUser(db, alice); // ensure the snapshot has real content
+    const res = await request(app as never)
+      .get('/api/admin/backup')
+      .set('x-admin-secret', 'test-admin-secret-12345678')
+      .buffer(true)
+      .parse((stream: NodeJS.ReadableStream, cb: (err: Error | null, body?: Buffer) => void) => {
+        const chunks: Buffer[] = [];
+        stream.on('data', (c: Buffer) => chunks.push(c));
+        stream.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('application/gzip');
+    expect(res.headers['content-disposition']).toMatch(/clickgrow-backup-\d{8}-\d{6}\.tar\.gz/);
+    const body = res.body as Buffer;
+    expect(body[0]).toBe(0x1f); // gzip magic
+    expect(body[1]).toBe(0x8b);
+    const tar = gunzipSync(body).toString('latin1');
+    expect(tar).toContain('clickgrow.db');
+    expect(tar).toContain('backup-info.json');
+    expect(tar).toContain('SQLite format 3'); // the snapshot is a real SQLite file
   });
   it('updating/deleting a non-existent campaign is a 404, not a silent {ok:true}', async () => {
     // Regression: typing an Adsterra-style ID (e.g. 32493576) into the

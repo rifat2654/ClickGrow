@@ -16,6 +16,7 @@ import {
   type TaskRow, type UserRow,
 } from './services.js';
 import { getConfig as getCfg } from './db.js';
+import { createBackup } from './backup.js';
 
 declare global {
   namespace Express {
@@ -282,6 +283,20 @@ export function createApp(db: Db) {
   });
 
   // ---------- admin ----------
+  app.get('/api/admin/backup', adminAuth, (req, res) => {
+    try {
+      const { filename, data } = createBackup(db);
+      audit(req, 'backup.download', { filename, bytes: data.length });
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(data.length));
+      return res.send(data);
+    } catch (e) {
+      console.error('[backup] failed', e);
+      return res.status(500).json({ error: 'Backup failed on the server' });
+    }
+  });
+
   app.get('/api/admin/stats', adminAuth, (_req, res) => {
     const one = (sql: string) => (db.prepare(sql).get() as { c: number }).c;
     res.json({

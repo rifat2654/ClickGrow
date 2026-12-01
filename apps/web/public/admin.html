@@ -7,6 +7,10 @@
 <p>Enter your ADMIN_SECRET (from the server .env). It is kept only in this tab's memory.</p>
 <input id="secret" type="password" placeholder="ADMIN_SECRET">
 <button onclick="loadAll()">Load dashboard</button>
+<h2>💾 Backup</h2>
+<p>Download a complete backup of the database — all users, balances, campaigns, tasks and config.</p>
+<button onclick="downloadBackup()">⬇️ Download Backup</button>
+<p style="color:#9db4d4;font-size:13px">Each download is a full snapshot of that exact moment — take a fresh one any time (e.g. after uploading new files or products).</p>
 <h2>📊 Stats</h2><pre id="stats">—</pre>
 <h2>👥 Latest users</h2><pre id="users">—</pre>
 <h2>🚨 Fraud watch (fraud_score &gt; 0)</h2><pre id="fraud">—</pre>
@@ -84,6 +88,17 @@ async function wStatus(s){
   const id=document.getElementById('w_id').value.trim();if(!id)return alert('Enter withdrawal ID');
   const r=await fetch(`/api/admin/withdrawals/${id}/status`,{method:'POST',headers:H(),body:JSON.stringify({status:s})});
   alert(JSON.stringify(await j(r)));loadAll();
+}
+async function downloadBackup(){
+  const r=await fetch('/api/admin/backup',{headers:H()});
+  if(!r.ok){alert('Backup failed: '+JSON.stringify(await j(r)));return}
+  const cd=r.headers.get('Content-Disposition')||'';
+  const m=cd.match(/filename="([^"]+)"/);
+  const name=m?m[1]:'clickgrow-backup.tar.gz';
+  const blob=await r.blob();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 async function saveConfig(){
   const k=document.getElementById('cfg_key').value.trim(),v=document.getElementById('cfg_val').value.trim();
