@@ -25,7 +25,15 @@ export const BTN = {
   rocket: '💰 রকেট 💰',
   notice: '• 🔔 Withdraw notice ⚠️ •',
   checkin: '✅ Daily Check-in',
+  tempora: '🎁 Tempora ফ্রি Trial',
 };
+
+// Tempora cross-promo: arriving via this link gives a 12h free trial in
+// @TemporaInboxBot instead of the standard 6h (bonus handled on Tempora's side).
+const TEMPORA_URL = 'https://t.me/TemporaInboxBot?start=cg';
+const TEMPORA_PROMO =
+  '🎁 বিশেষ অফার! আমাদের নতুন বট Tempora — Temp Mail + Temp Number। ' +
+  'এই বাটন দিয়ে গেলেই ৬ ঘণ্টার বদলে ১২ ঘণ্টা ফ্রি Trial!';
 
 const mainKeyboard = () => {
   const kb = new Keyboard()
@@ -33,6 +41,7 @@ const mainKeyboard = () => {
     .text(BTN.refer).text(BTN.withdraw).row()
     .text(BTN.withdrawHistory).text(BTN.task).row()
     .text(BTN.checkin).row()
+    .text(BTN.tempora).row()
     .text(BTN.join).row()
     .text(BTN.rules)
     .resized()
@@ -292,6 +301,11 @@ export function createBot(db: Db): Bot | null {
       case BTN.checkin: {
         const r = dailyCheckin(db, user.id);
         await ctx.reply(r.alreadyCheckedIn ? '✅ আজকের check-in আগেই করা হয়েছে। আগামীকাল আবার আসুন!' : `✅ Check-in সম্পন্ন! +${r.pointsAwarded} পয়েন্ট · 🔥 Streak: ${r.streak} দিন`, { reply_markup: mainKeyboard() });
+        break;
+      }
+      case BTN.tempora: {
+        const kb = new InlineKeyboard().url('🚀 Tempora Bot খুলুন — 12 ঘণ্টা ফ্রি', TEMPORA_URL);
+        await ctx.reply(TEMPORA_PROMO, { reply_markup: kb });
         break;
       }
       case BTN.join: {
