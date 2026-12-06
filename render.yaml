@@ -1,0 +1,48 @@
+# Render blueprint for ClickGrow — Phase 2 cutover target ONLY.
+# The service is NOT created by this file sitting in the repo; it takes
+# effect when someone explicitly applies the blueprint in the Render
+# dashboard (Phase 2, with the owner's go-ahead). Mirrors the shape of
+# ~/workspace/nagorik-seba/render.yaml (Render Free web service + Neon
+# Postgres via DATABASE_URL, bot in webhook mode).
+#
+# Required before cutover (see MIGRATION_PHASE1_REPORT.md):
+#   1. Neon project created; DATABASE_URL pasted into the service env.
+#   2. Live SQLite backup imported into Neon and verified (row counts +
+#      ledger/balance totals must match exactly).
+#   3. Telegram webhook registered to https://<service>.onrender.com/telegram/webhook
+#      with the same WEBHOOK_SECRET (done at cutover, never automatically).
+services:
+  - type: web
+    name: clickgrow-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm --workspace @clickgrow/api run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Postgres connection string (Neon, pooled). Set at service creation.
+      - key: DATABASE_URL
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_USERNAME
+        sync: false
+      - key: WEBAPP_URL
+        sync: false
+      - key: ADMIN_SECRET
+        sync: false
+      - key: ADMIN_TELEGRAM_IDS
+        sync: false
+      # Webhook mode: Telegram delivers updates to the HTTPS endpoint, so
+      # the service never long-polls (works on Render Free's spin-down).
+      - key: BOT_MODE
+        value: webhook
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: ALLOW_DEV_AUTH
+        value: "false"

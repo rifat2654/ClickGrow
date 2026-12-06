@@ -81,13 +81,13 @@ export function createBot(db: Db): Bot | null {
     return kb;
   };
 
-  function ensureUser(from: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string }): UserRow {
-    return getUserByTelegramId(db, from.id) ?? registerUser(db, from);
+  async function ensureUser(from: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string }): Promise<UserRow> {
+    return (await getUserByTelegramId(db, from.id)) ?? (await registerUser(db, from));
   }
 
-  function walletText(user: UserRow): string {
-    const refs = verifiedReferralCount(db, user.id);
-    const perRef = getConfigInt(db, 'referral_reward_taka');
+  async function walletText(user: UserRow): Promise<string> {
+    const refs = await verifiedReferralCount(db, user.id);
+    const perRef = await getConfigInt(db, 'referral_reward_taka');
     const link = `https://t.me/${config.botUsername}?start=${user.referral_code}`;
     return (
       `💼 <b>My Wallet</b>\n\n` +
@@ -100,12 +100,12 @@ export function createBot(db: Db): Bot | null {
     );
   }
 
-  function referText(user: UserRow): string {
-    const refs = verifiedReferralCount(db, user.id);
-    const perRef = getConfigInt(db, 'referral_reward_taka');
-    const minRefs = getConfigInt(db, 'min_withdraw_referrals');
-    const minTk = getConfigInt(db, 'min_withdraw_taka');
-    const unlocks = unlockState(db, user.id);
+  async function referText(user: UserRow): Promise<string> {
+    const refs = await verifiedReferralCount(db, user.id);
+    const perRef = await getConfigInt(db, 'referral_reward_taka');
+    const minRefs = await getConfigInt(db, 'min_withdraw_referrals');
+    const minTk = await getConfigInt(db, 'min_withdraw_taka');
+    const unlocks = await unlockState(db, user.id);
     const bars = unlocks.tiers.map((t) => `${t.unlocked ? '🔓' : '🔒'} ${t.name}: ${refs}/${t.required}`).join('\n');
     const link = `https://t.me/${config.botUsername}?start=${user.referral_code}`;
     return (
@@ -117,29 +117,29 @@ export function createBot(db: Db): Bot | null {
     );
   }
 
-  function rulesText(user: UserRow): string {
-    const proof = getConfig(db, 'payment_proof_url');
-    const yt = getConfig(db, 'youtube_url');
+  async function rulesText(user: UserRow): Promise<string> {
+    const proof = await getConfig(db, 'payment_proof_url');
+    const yt = await getConfig(db, 'youtube_url');
     return (
-      `⚠️ *Rules*\n\n${getConfig(db, 'rules_text')}\n\n` +
-      `💰 প্রতি ভেরিফাইড রেফার: ${getConfigInt(db, 'referral_reward_taka')} টাকা\n` +
-      `👥 আপনার ভেরিফাইড রেফার: ${verifiedReferralCount(db, user.id)} জন\n` +
+      `⚠️ *Rules*\n\n${await getConfig(db, 'rules_text')}\n\n` +
+      `💰 প্রতি ভেরিফাইড রেফার: ${await getConfigInt(db, 'referral_reward_taka')} টাকা\n` +
+      `👥 আপনার ভেরিফাইড রেফার: ${await verifiedReferralCount(db, user.id)} জন\n` +
       `💵 আপনার ব্যালেন্স: ${user.balance_taka} টাকা` +
       (proof ? `\n\n📤 পেমেন্ট প্রুফ: ${proof}` : '') +
       (yt ? `\n▶️ আমাদের YouTube: ${yt}` : '')
     );
   }
 
-  function leaderboardText(): string {
-    const weekly = weeklyLeaderboard(db, 10);
-    const refs = referralLeaderboard(db, 10);
+  async function leaderboardText(): Promise<string> {
+    const weekly = await weeklyLeaderboard(db, 10);
+    const refs = await referralLeaderboard(db, 10);
     const w = weekly.length ? weekly.map((r, i) => `${i + 1}. ${escMd(r.first_name)} — ${r.points} pts`).join('\n') : 'এই সপ্তাহে এখনো কেউ পয়েন্ট পায়নি।';
     const r = refs.length ? refs.map((x, i) => `${i + 1}. ${escMd(x.first_name)} — ${x.referrals} referrals`).join('\n') : 'এখনো কোনো ভেরিফাইড রেফার নেই।';
     return `🏆 *Weekly Points*\n${w}\n\n👥 *Top Referrers*\n${r}`;
   }
 
   async function showTasks(ctx: { reply: (t: string, o?: object) => Promise<unknown> }) {
-    const tasks = db.prepare('SELECT * FROM tasks WHERE is_active=1 ORDER BY id').all() as unknown as TaskRow[];
+    const tasks = await db.all<TaskRow>('SELECT * FROM tasks WHERE is_active=1 ORDER BY id');
     if (!tasks.length) {
       await ctx.reply('🎁 এখন কোনো active task নেই। পরে আবার দেখুন!', { reply_markup: mainKeyboard() });
       return;
@@ -156,28 +156,28 @@ export function createBot(db: Db): Bot | null {
   bot.command('start', async (ctx) => {
     if (!ctx.from) return;
     const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
-    const before = getUserByTelegramId(db, ctx.from.id);
-    const user = registerUser(db, ctx.from, payload || null);
-    if (!before && payload && user.referred_by_user_id) flagRapidReferrals(db, user.referred_by_user_id);
+    const before = await getUserByTelegramId(db, ctx.from.id);
+    const user = await registerUser(db, ctx.from, payload || null);
+    if (!before && payload && user.referred_by_user_id) await flagRapidReferrals(db, user.referred_by_user_id);
     await ctx.reply(
       `🌼 স্বাগতম *ClickGrow*-তে, ${escMd(user.first_name)}!\n\n` +
         `🤑 রেফার করে ও প্রতিদিনের টাস্ক করে আয় করুন।\n` +
-        `✅ প্রতি ভেরিফাইড রেফারে: *${getConfigInt(db, 'referral_reward_taka')} টাকা*\n` +
-        `📤 ${getConfigInt(db, 'min_withdraw_referrals')}টি ভেরিফাইড রেফার ও ${getConfigInt(db, 'min_withdraw_taka')} টাকা হলে উইথড্র করা যাবে (বিকাশ / নগদ / রকেট)।\n\n` +
+        `✅ প্রতি ভেরিফাইড রেফারে: *${await getConfigInt(db, 'referral_reward_taka')} টাকা*\n` +
+        `📤 ${await getConfigInt(db, 'min_withdraw_referrals')}টি ভেরিফাইড রেফার ও ${await getConfigInt(db, 'min_withdraw_taka')} টাকা হলে উইথড্র করা যাবে (বিকাশ / নগদ / রকেট)।\n\n` +
         `নিচের বাটন থেকে শুরু করুন 👇`,
       { parse_mode: 'Markdown', reply_markup: mainKeyboard() },
     );
     if (config.webAppUrl) await ctx.reply('🚀 Mini App থেকে Spin, Mystery Box ও Leaderboard পাবেন:', { reply_markup: appInline() });
   });
 
-  bot.command('leaderboard', async (ctx) => { await ctx.reply(leaderboardText(), { parse_mode: 'Markdown', reply_markup: mainKeyboard() }); });
+  bot.command('leaderboard', async (ctx) => { await ctx.reply(await leaderboardText(), { parse_mode: 'Markdown', reply_markup: mainKeyboard() }); });
   bot.command('help', async (ctx) => { await ctx.reply('নিচের বাটনগুলো ব্যবহার করুন: Wallet, Balance, Refer & Earn, Withdraw, My Task, Rules।\n\nCommands: /start /leaderboard /help', { reply_markup: mainKeyboard() }); });
 
   bot.callbackQuery(/^checkjoin_(\d+)$/, async (ctx) => {
     if (!ctx.from) return;
-    const user = ensureUser(ctx.from);
+    const user = await ensureUser(ctx.from);
     const taskId = Number(ctx.match[1]);
-    const task = db.prepare('SELECT * FROM tasks WHERE id=? AND is_active=1').get(taskId) as unknown as TaskRow | undefined;
+    const task = await db.get<TaskRow>('SELECT * FROM tasks WHERE id=? AND is_active=1', taskId);
     if (!task?.target_chat) { await ctx.answerCallbackQuery({ text: 'Task পাওয়া যায়নি' }); return; }
     try {
       const member = await bot.api.getChatMember(task.target_chat, ctx.from.id);
@@ -185,9 +185,9 @@ export function createBot(db: Db): Bot | null {
         await ctx.answerCallbackQuery({ text: 'আগে চ্যানেলে জয়েন করুন, তারপর Check Join চাপুন', show_alert: true });
         return;
       }
-      const r = claimTaskReward(db, user.id, taskId);
+      const r = await claimTaskReward(db, user.id, taskId);
       await ctx.answerCallbackQuery({ text: `অভিনন্দন! +${r.reward} টাকা টাস্ক বোনাস পেয়েছেন 🎉` });
-      await ctx.reply(`🎁 টাস্ক সম্পন্ন! +${r.reward} টাকা আপনার ওয়ালেটে যোগ হয়েছে।\n💰 ব্যালেন্স: ${getUserById(db, user.id)!.balance_taka} টাকা`, { reply_markup: mainKeyboard() });
+      await ctx.reply(`🎁 টাস্ক সম্পন্ন! +${r.reward} টাকা আপনার ওয়ালেটে যোগ হয়েছে।\n💰 ব্যালেন্স: ${(await getUserById(db, user.id))!.balance_taka} টাকা`, { reply_markup: mainKeyboard() });
     } catch (e) {
       await ctx.answerCallbackQuery({ text: (e as Error).message.slice(0, 180), show_alert: true });
     }
@@ -197,7 +197,7 @@ export function createBot(db: Db): Bot | null {
     if (!ctx.from) return;
     const text = ctx.message.text.trim();
     if (text.startsWith('/')) return; // commands handled above
-    const user = ensureUser(ctx.from);
+    const user = await ensureUser(ctx.from);
 
     // --- withdraw conversation flow ---
     const state = withdrawState.get(user.telegram_id);
@@ -208,7 +208,7 @@ export function createBot(db: Db): Bot | null {
           return;
         }
         withdrawState.set(user.telegram_id, { ...state, step: 'amount', accountNumber: text });
-        await ctx.reply(`কত টাকা উইথড্র করতে চান লিখুন (সর্বনিম্ন ${getConfigInt(db, 'min_withdraw_taka')} টাকা):`, { reply_markup: backKeyboard() });
+        await ctx.reply(`কত টাকা উইথড্র করতে চান লিখুন (সর্বনিম্ন ${await getConfigInt(db, 'min_withdraw_taka')} টাকা):`, { reply_markup: backKeyboard() });
         return;
       }
       if (state.step === 'amount') {
@@ -219,7 +219,7 @@ export function createBot(db: Db): Bot | null {
           return;
         }
         try {
-          const w = requestWithdrawal(db, user.id, state.method, state.accountNumber ?? '', amount);
+          const w = await requestWithdrawal(db, user.id, state.method, state.accountNumber ?? '', amount);
           await ctx.reply(
             `✅ উইথড্র রিকোয়েস্ট পাঠানো হয়েছে!\n\n🧾 রিকোয়েস্ট #${w.id}\n💰 ${w.amount} টাকা via ${w.method}\n📱 নম্বর: ${w.account_number}\n⏳ স্ট্যাটাস: pending — Admin যাচাই করে পেমেন্ট করবেন।`,
             { reply_markup: mainKeyboard() },
@@ -238,27 +238,27 @@ export function createBot(db: Db): Bot | null {
         await ctx.reply('🔝 Main Menu', { reply_markup: mainKeyboard() });
         break;
       case BTN.wallet:
-        await ctx.reply(walletText(getUserById(db, user.id)!), { parse_mode: 'HTML', reply_markup: mainKeyboard() });
+        await ctx.reply(await walletText((await getUserById(db, user.id))!), { parse_mode: 'HTML', reply_markup: mainKeyboard() });
         break;
       case BTN.balance: {
-        const u = getUserById(db, user.id)!;
-        await ctx.reply(`💵 *Balance*\n\n💰 আপনার মোট ব্যালেন্স: *${u.balance_taka} টাকা*\n⭐ পয়েন্ট: ${u.points_balance}\n👥 ভেরিফাইড রেফার: ${verifiedReferralCount(db, u.id)} জন`, { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
+        const u = (await getUserById(db, user.id))!;
+        await ctx.reply(`💵 *Balance*\n\n💰 আপনার মোট ব্যালেন্স: *${u.balance_taka} টাকা*\n⭐ পয়েন্ট: ${u.points_balance}\n👥 ভেরিফাইড রেফার: ${await verifiedReferralCount(db, u.id)} জন`, { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
         break;
       }
       case BTN.refer: {
-        const u = getUserById(db, user.id)!;
+        const u = (await getUserById(db, user.id))!;
         const link = `https://t.me/${config.botUsername}?start=${u.referral_code}`;
         const shareKb = new InlineKeyboard().url(
           '👫 বন্ধুদের Invite করুন',
-          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`🌱 ClickGrow-তে জয়েন করুন! রেফার করে আয় করুন — প্রতি ভেরিফাইড রেফারে ${getConfigInt(db, 'referral_reward_taka').toLocaleString('bn-BD')} টাকা 💰`)}`,
+          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`🌱 ClickGrow-তে জয়েন করুন! রেফার করে আয় করুন — প্রতি ভেরিফাইড রেফারে ${(await getConfigInt(db, 'referral_reward_taka')).toLocaleString('bn-BD')} টাকা 💰`)}`,
         );
-        await ctx.reply(referText(u), { parse_mode: 'HTML', reply_markup: shareKb });
+        await ctx.reply(await referText(u), { parse_mode: 'HTML', reply_markup: shareKb });
         break;
       }
       case BTN.withdraw: {
-        const u = getUserById(db, user.id)!;
+        const u = (await getUserById(db, user.id))!;
         await ctx.reply(
-          `💰 *Withdraw*\n\n🔸 সর্বনিম্ন উইথড্র: ${getConfigInt(db, 'min_withdraw_taka')} টাকা\n🔸 প্রয়োজনীয় ভেরিফাইড রেফার: ${getConfigInt(db, 'min_withdraw_referrals')}টি (আপনার: ${verifiedReferralCount(db, u.id)}টি)\n♐ আপনার ব্যালেন্স: ${u.balance_taka} টাকা\n\nকিসের মাধ্যমে উইথড্র করতে চান সিলেক্ট করুন 👇`,
+          `💰 *Withdraw*\n\n🔸 সর্বনিম্ন উইথড্র: ${await getConfigInt(db, 'min_withdraw_taka')} টাকা\n🔸 প্রয়োজনীয় ভেরিফাইড রেফার: ${await getConfigInt(db, 'min_withdraw_referrals')}টি (আপনার: ${await verifiedReferralCount(db, u.id)}টি)\n♐ আপনার ব্যালেন্স: ${u.balance_taka} টাকা\n\nকিসের মাধ্যমে উইথড্র করতে চান সিলেক্ট করুন 👇`,
           { parse_mode: 'Markdown', reply_markup: withdrawKeyboard() },
         );
         break;
@@ -266,10 +266,10 @@ export function createBot(db: Db): Bot | null {
       case BTN.bkash:
       case BTN.nagad:
       case BTN.rocket: {
-        const u = getUserById(db, user.id)!;
-        const minTk = getConfigInt(db, 'min_withdraw_taka');
-        const minRefs = getConfigInt(db, 'min_withdraw_referrals');
-        const refs = verifiedReferralCount(db, u.id);
+        const u = (await getUserById(db, user.id))!;
+        const minTk = await getConfigInt(db, 'min_withdraw_taka');
+        const minRefs = await getConfigInt(db, 'min_withdraw_referrals');
+        const refs = await verifiedReferralCount(db, u.id);
         if (u.balance_taka < minTk || refs < minRefs) {
           await ctx.reply(
             `⏳ এখনো উইথড্র করা যাবে না:\n\n💰 আপনার ব্যালেন্স: ${u.balance_taka} টাকা (লাগবে কমপক্ষে ${minTk} টাকা)\n👥 ভেরিফাইড রেফার: ${refs}টি (লাগবে কমপক্ষে ${minRefs}টি)\n\nআরও রেফার করুন আর টাস্ক করে ব্যালেন্স বাড়ান 🌱`,
@@ -283,10 +283,10 @@ export function createBot(db: Db): Bot | null {
         break;
       }
       case BTN.notice:
-        await ctx.reply(`🔔 *Withdraw Notice*\n\n${getConfig(db, 'withdraw_notice')}`, { parse_mode: 'Markdown', reply_markup: withdrawKeyboard() });
+        await ctx.reply(`🔔 *Withdraw Notice*\n\n${await getConfig(db, 'withdraw_notice')}`, { parse_mode: 'Markdown', reply_markup: withdrawKeyboard() });
         break;
       case BTN.withdrawHistory: {
-        const rows = db.prepare('SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 10').all(user.id) as Array<{ id: number; amount: number; method: string; status: string; created_at: string }>;
+        const rows = await db.all<{ id: number; amount: number; method: string; status: string; created_at: string }>('SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 10', user.id);
         if (!rows.length) {
           await ctx.reply('🛅 আপনি এখনো কোনো উইথড্র রিকোয়েস্ট পাঠাননি।', { reply_markup: mainKeyboard() });
         } else {
@@ -299,7 +299,7 @@ export function createBot(db: Db): Bot | null {
         await showTasks(ctx);
         break;
       case BTN.checkin: {
-        const r = dailyCheckin(db, user.id);
+        const r = await dailyCheckin(db, user.id);
         await ctx.reply(r.alreadyCheckedIn ? '✅ আজকের check-in আগেই করা হয়েছে। আগামীকাল আবার আসুন!' : `✅ Check-in সম্পন্ন! +${r.pointsAwarded} পয়েন্ট · 🔥 Streak: ${r.streak} দিন`, { reply_markup: mainKeyboard() });
         break;
       }
@@ -309,8 +309,8 @@ export function createBot(db: Db): Bot | null {
         break;
       }
       case BTN.join: {
-        const proof = getConfig(db, 'payment_proof_url');
-        const yt = getConfig(db, 'youtube_url');
+        const proof = await getConfig(db, 'payment_proof_url');
+        const yt = await getConfig(db, 'youtube_url');
         await ctx.reply(
           `🔔 আমাদের অফিসিয়াল চ্যানেলে জয়েন থাকুন — পেমেন্ট প্রুফ ও আপডেট সেখানেই দেওয়া হয়।` +
             (proof ? `\n\n🔹 চ্যানেল: ${proof}` : '\n\n(Admin এখনো চ্যানেল লিংক সেট করেননি)') +
@@ -320,7 +320,7 @@ export function createBot(db: Db): Bot | null {
         break;
       }
       case BTN.rules:
-        await ctx.reply(rulesText(getUserById(db, user.id)!), { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
+        await ctx.reply(await rulesText((await getUserById(db, user.id))!), { parse_mode: 'Markdown', reply_markup: mainKeyboard() });
         break;
       default:
         await ctx.reply('নিচের বাটন থেকে একটি অপশন বেছে নিন 👇', { reply_markup: mainKeyboard() });
